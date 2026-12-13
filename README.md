@@ -46,7 +46,7 @@ Nothing ever leaves your machine — no account, no server, no analytics.
 - Easy / Medium / Hard levels
 - Pencil notes, mistake counter, per-game timer
 - History of last 5 games with stats and clear
-- 3×3 box separators and alternating box shading for readability
+- 3×3 box separators, alternating box shading, and per-cell grid lines for readability
 
 ## Repository layout
 
