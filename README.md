@@ -1,6 +1,6 @@
 # newSudoku
 
-**newSudoku** is a lightweight, browser-based Sudoku game with Easy / Medium / Hard levels, pencil notes, a mistake counter, a timer, and a history of your last 5 games. It is a single self-contained HTML file: no build step, no dependencies, no network requests. It runs entirely offline.
+**newSudoku** is a lightweight, browser-based Sudoku game with Easy / Medium / Hard / Expert levels, two variants (Classic and Diagonal), pencil notes, a mistake counter, a timer, and a history of your last 5 games. It is a single self-contained HTML file: no build step, no dependencies, no network requests. It runs entirely offline.
 
 ## Play locally
 
@@ -18,6 +18,12 @@ Open [`index.html`](index.html) in any modern browser (Chrome, Safari, Firefox, 
 | Easy  | ~40–45 |
 | Medium| ~32–36 |
 | Hard  | ~26–30 |
+| Expert| ~20–25 |
+
+## Variants
+
+- **Classic** — standard 9×9 Sudoku.
+- **Diagonal** — both diagonals must also contain 1–9. The two diagonals are highlighted on the board.
 
 ## How puzzles are made
 
@@ -33,7 +39,7 @@ Every finished or abandoned game is stored **in your browser**:
 
 - Primary store: IndexedDB database `sudoku-db` (object store `games`).
 - Fallback: localStorage key `sudoku-history` when IndexedDB is unavailable.
-- Each record keeps: date, level, result (`completed` / `abandoned`), duration, and mistake count.
+- Each record keeps: date, level, variant, result (`completed` / `abandoned`), duration, and mistake count.
 - The sidebar shows lifetime stats — **games played, completions, completion rate** — and the last 5 games.
 - **Clear history** wipes them (with confirmation).
 
@@ -43,7 +49,8 @@ Nothing ever leaves your machine — no account, no server, no analytics.
 
 - Single file, zero dependencies, fully offline
 - Procedurally generated puzzles — unique solution guaranteed, unlimited variety
-- Easy / Medium / Hard levels
+- Easy / Medium / Hard / Expert levels
+- Classic and Diagonal variants
 - Pencil notes, mistake counter, per-game timer
 - History of last 5 games with stats and clear
 - 3×3 box separators, alternating box shading, and per-cell grid lines for readability

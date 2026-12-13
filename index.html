@@ -58,6 +58,7 @@
     transition:background .12s;
   }
   .cell.alt{background:var(--cell-alt)}
+  .cell.diag{background:rgba(96,165,250,.10)}
   .cell.edge-r{border-right:0}
   .cell.edge-b{border-bottom:0}
   .cell.br{border-right:3px solid var(--line-heavy)}
@@ -130,10 +131,15 @@
       <div class="tag">Offline · single-player · 9×9 — procedurally generated</div>
     </div>
     <div class="controls">
+      <div class="seg" id="variantSeg" role="group" aria-label="Variant">
+        <button data-v="classic" class="active">Classic</button>
+        <button data-v="diagonal">Diagonal</button>
+      </div>
       <div class="seg" id="difficultySeg" role="group" aria-label="Difficulty">
         <button data-d="easy">Easy</button>
         <button data-d="medium" class="active">Medium</button>
         <button data-d="hard">Hard</button>
+        <button data-d="expert">Expert</button>
       </div>
       <button class="btn primary" id="newGameBtn">New game</button>
       <button class="btn danger" id="giveUpBtn">Give up</button>
@@ -151,7 +157,7 @@
           <button class="btn primary" id="bannerNewBtn">Play again</button>
         </div>
       </div>
-      <div class="legend">
+      <div class="legend" id="legend">
         <span><i class="dot"></i><b>Pencil</b> — candidate digits</span>
         <span><b>Red</b> — wrong digit</span>
         <span><b>Unique</b> — every puzzle has exactly one solution</span>
@@ -185,6 +191,7 @@
 
   <footer>
     Every puzzle is generated in your browser and has a unique solution — no two games in the recent window repeat.<br>
+    Classic variant: standard 9×9. Diagonal variant: both diagonals must also contain 1–9.<br>
     Fully offline — runs from this file alone. History stored in your browser (IndexedDB). No account, no server, no network.
   </footer>
 </div>
@@ -202,7 +209,7 @@ function shuffled(arr) {
   return a;
 }
 
-function isValid(grid, r, c, n) {
+function isValid(grid, r, c, n, diagonal) {
   for (let i = 0; i < 9; i++) {
     if (grid[r][i] === n || grid[i][c] === n) return false;
   }
@@ -212,23 +219,37 @@ function isValid(grid, r, c, n) {
       if (grid[br + i][bc + j] === n) return false;
     }
   }
+  if (diagonal) {
+    if (r === c) {
+      for (let i = 0; i < 9; i++) {
+        if (i === r) continue;
+        if (grid[i][i] === n) return false;
+      }
+    }
+    if (r + c === 8) {
+      for (let i = 0; i < 9; i++) {
+        if (i === r) continue;
+        if (grid[i][8 - i] === n) return false;
+      }
+    }
+  }
   return true;
 }
 
-function candidates(grid, r, c) {
+function candidates(grid, r, c, diagonal) {
   const out = [];
-  for (let n = 1; n <= 9; n++) if (isValid(grid, r, c, n)) out.push(n);
+  for (let n = 1; n <= 9; n++) if (isValid(grid, r, c, n, diagonal)) out.push(n);
   return out;
 }
 
-function fillGrid(grid) {
+function fillGrid(grid, diagonal) {
   for (let r = 0; r < 9; r++) {
     for (let c = 0; c < 9; c++) {
       if (grid[r][c] === 0) {
         for (const n of shuffled([1, 2, 3, 4, 5, 6, 7, 8, 9])) {
-          if (isValid(grid, r, c, n)) {
+          if (isValid(grid, r, c, n, diagonal)) {
             grid[r][c] = n;
-            if (fillGrid(grid)) return true;
+            if (fillGrid(grid, diagonal)) return true;
             grid[r][c] = 0;
           }
         }
@@ -239,7 +260,7 @@ function fillGrid(grid) {
   return true;
 }
 
-function countSolutions(grid, limit) {
+function countSolutions(grid, limit, diagonal) {
   limit = limit || 2;
   const g = grid.map(row => row.slice());
   let count = 0;
@@ -249,7 +270,7 @@ function countSolutions(grid, limit) {
     for (let r = 0; r < 9; r++) {
       for (let c = 0; c < 9; c++) {
         if (g[r][c] === 0) {
-          const cand = candidates(g, r, c);
+          const cand = candidates(g, r, c, diagonal);
           if (cand.length === 0) return;
           if (bestCand === null || cand.length < bestCand.length) {
             bestR = r; bestC = c; bestCand = cand;
@@ -269,12 +290,13 @@ function countSolutions(grid, limit) {
   return count;
 }
 
-async function generatePuzzle(level) {
-  const targets = { easy: [40, 45], medium: [32, 36], hard: [26, 30] };
+async function generatePuzzle(level, variant) {
+  const targets = { easy: [40, 45], medium: [32, 36], hard: [26, 30], expert: [20, 25] };
   const t = targets[level] || targets.medium;
   const minG = t[0], maxG = t[1];
+  const diagonal = variant === 'diagonal';
   const solution = Array.from({ length: 9 }, () => Array(9).fill(0));
-  fillGrid(solution);
+  fillGrid(solution, diagonal);
   const puzzle = solution.map(row => row.slice());
   const cells = [];
   for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) cells.push([r, c]);
@@ -287,7 +309,7 @@ async function generatePuzzle(level) {
     const r = rc[0], c = rc[1];
     const backup = puzzle[r][c];
     puzzle[r][c] = 0;
-    if (countSolutions(puzzle, 2) !== 1) {
+    if (countSolutions(puzzle, 2, diagonal) !== 1) {
       puzzle[r][c] = backup;
     } else {
       givens--;
@@ -316,6 +338,8 @@ const newGameBtn = document.getElementById('newGameBtn');
 const giveUpBtn = document.getElementById('giveUpBtn');
 const clearBtn = document.getElementById('clearBtn');
 const difficultySeg = document.getElementById('difficultySeg');
+const variantSeg = document.getElementById('variantSeg');
+const legendEl = document.getElementById('legend');
 
 const LS_KEY = 'sudoku-history';
 const RECENT_KEY = 'sudoku-recent-hashes';
@@ -408,8 +432,8 @@ function fmtTime(sec) {
   return mm + ':' + ss;
 }
 
-function puzzleHash(puzzle) {
-  let s = '';
+function puzzleHash(puzzle, variant) {
+  let s = variant || 'classic';
   for (let r = 0; r < 9; r++) {
     for (let c = 0; c < 9; c++) s += puzzle[r][c] === 0 ? '.' : puzzle[r][c];
   }
@@ -449,13 +473,13 @@ function checkWin() {
   return true;
 }
 
-async function generateFreshPuzzle(level) {
+async function generateFreshPuzzle(level, variant) {
   const recent = loadRecentHashes();
   let last = null;
   for (let attempt = 0; attempt < 25; attempt++) {
-    const out = await generatePuzzle(level);
+    const out = await generatePuzzle(level, variant);
     last = out;
-    const h = puzzleHash(out.puzzle);
+    const h = puzzleHash(out.puzzle, variant);
     if (!recent.includes(h)) {
       saveRecentHash(h);
       return out;
@@ -465,22 +489,24 @@ async function generateFreshPuzzle(level) {
 }
 
 /* ---------- game lifecycle ---------- */
-async function startNewGame(level) {
+async function startNewGame(level, variant) {
   const token = ++genToken;
   if (game && game.status === 'playing' && (countEntries() > 0 || countNotesCells() > 0)) {
     if (!confirm('Start a new game? The current game will be discarded.')) return;
   }
   document.querySelectorAll('#difficultySeg button').forEach(b =>
     b.classList.toggle('active', b.dataset.d === level));
+  document.querySelectorAll('#variantSeg button').forEach(b =>
+    b.classList.toggle('active', b.dataset.v === variant));
   hideBanner();
   generating = true;
   boardFrame.classList.add('generating');
   newGameBtn.disabled = true;
   giveUpBtn.disabled = true;
   statusMain.textContent = 'Generating…';
-  statusSub.textContent = 'Building a fresh ' + cap(level) + ' puzzle';
+  statusSub.textContent = 'Building a fresh ' + cap(variant) + ' ' + cap(level) + ' puzzle';
 
-  const out = await generateFreshPuzzle(level);
+  const out = await generateFreshPuzzle(level, variant);
   if (token !== genToken) return;
   generating = false;
   boardFrame.classList.remove('generating');
@@ -489,6 +515,7 @@ async function startNewGame(level) {
 
   game = {
     level: level,
+    variant: variant,
     solution: out.solution,
     puzzle: out.puzzle,
     entries: Array.from({ length: 9 }, () => Array(9).fill(0)),
@@ -509,7 +536,7 @@ function winGame() {
   game.status = 'won';
   game.elapsed = Date.now() - game.startTime;
   recordGame('completed');
-  showBanner('🏆 Solved!', cap(game.level) + ' · ' + fmtTime(Math.round(game.elapsed / 1000)) + ' · ' + game.mistakes + ' mistakes');
+  showBanner('🏆 Solved!', cap(game.variant) + ' · ' + cap(game.level) + ' · ' + fmtTime(Math.round(game.elapsed / 1000)) + ' · ' + game.mistakes + ' mistakes');
   render();
 }
 
@@ -528,6 +555,7 @@ function recordGame(result) {
     id: 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
     date: new Date().toISOString(),
     level: game.level,
+    variant: game.variant,
     result: result,
     durationSeconds: Math.round(game.elapsed / 1000),
     mistakes: game.mistakes
@@ -570,6 +598,7 @@ function render() {
   renderBoard();
   renderStatus();
   renderPad();
+  renderLegend();
 }
 
 function renderBoard() {
@@ -584,6 +613,7 @@ function renderBoard() {
       cell.setAttribute('aria-label', 'Row ' + (r + 1) + ', column ' + (c + 1));
       const boxRow = Math.floor(r / 3), boxCol = Math.floor(c / 3);
       if ((boxRow + boxCol) % 2 === 1) cell.classList.add('alt');
+      if (game.variant === 'diagonal' && (r === c || r + c === 8)) cell.classList.add('diag');
       if (c % 3 === 2 && c !== 8) cell.classList.add('br');
       if (r % 3 === 2 && r !== 8) cell.classList.add('bb');
       if (c === 8) cell.classList.add('edge-r');
@@ -626,8 +656,19 @@ function renderStatus() {
   const remaining = countRemaining();
   statusMain.textContent = game.status === 'won' ? '🏆 Solved!'
     : game.status === 'abandoned' ? '🏳️ Abandoned'
-    : cap(game.level) + ' — in progress';
+    : cap(game.variant) + ' · ' + cap(game.level) + ' — in progress';
   statusSub.textContent = fmtTime(Math.round(elapsed / 1000)) + ' · ' + game.mistakes + ' mistakes · ' + remaining + ' to go';
+}
+
+function renderLegend() {
+  if (!game) { legendEl.innerHTML = ''; return; }
+  const diag = game.variant === 'diagonal';
+  legendEl.innerHTML =
+    '<span><i class="dot"></i><b>Pencil</b> — candidate digits</span>' +
+    '<span><b>Red</b> — wrong digit</span>' +
+    (diag
+      ? '<span><b>Diagonals</b> — both diagonals must be 1–9</span>'
+      : '<span><b>Unique</b> — every puzzle has exactly one solution</span>');
 }
 
 function renderPad() {
@@ -678,7 +719,7 @@ async function renderHistory() {
     const when = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
     const badge = g.result === 'completed' ? 'win' : 'loss';
     const label = g.result === 'completed' ? 'SOLVED' : 'ABANDONED';
-    return '<div class="hist-row"><span class="when">' + when + '</span><span class="meta">' + cap(g.level) + ' · ' + fmtTime(g.durationSeconds) + ' · ' + g.mistakes + ' mistakes</span><span class="badge ' + badge + '">' + label + '</span></div>';
+    return '<div class="hist-row"><span class="when">' + when + '</span><span class="meta">' + cap(g.variant || 'classic') + ' · ' + cap(g.level) + ' · ' + fmtTime(g.durationSeconds) + ' · ' + g.mistakes + ' mistakes</span><span class="badge ' + badge + '">' + label + '</span></div>';
   }).join('');
 }
 
@@ -719,11 +760,11 @@ pencilBtn.addEventListener('click', () => {
 });
 
 newGameBtn.addEventListener('click', () => {
-  startNewGame(game ? game.level : 'medium');
+  startNewGame(game ? game.level : 'medium', game ? game.variant : 'classic');
 });
 
 bannerNewBtn.addEventListener('click', () => {
-  startNewGame(game ? game.level : 'medium');
+  startNewGame(game ? game.level : 'medium', game ? game.variant : 'classic');
 });
 
 giveUpBtn.addEventListener('click', giveUp);
@@ -731,7 +772,13 @@ giveUpBtn.addEventListener('click', giveUp);
 difficultySeg.addEventListener('click', (e) => {
   const btn = e.target.closest('button[data-d]');
   if (!btn) return;
-  startNewGame(btn.dataset.d);
+  startNewGame(btn.dataset.d, game ? game.variant : 'classic');
+});
+
+variantSeg.addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-v]');
+  if (!btn) return;
+  startNewGame(game ? game.level : 'medium', btn.dataset.v);
 });
 
 clearBtn.addEventListener('click', async () => {
@@ -750,7 +797,7 @@ setInterval(() => {
 function init() {
   buildDigitPad();
   renderHistory();
-  startNewGame('medium');
+  startNewGame('medium', 'classic');
 }
 
 init();
