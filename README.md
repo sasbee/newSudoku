@@ -1,6 +1,6 @@
 # newSudoku
 
-**newSudoku** is a lightweight, browser-based Sudoku game with Easy / Medium / Hard / Expert levels, two variants (Classic and Diagonal), pencil notes, a mistake counter, a timer, and a history of your last 5 games. It is a single self-contained HTML file: no build step, no dependencies, no network requests. It runs entirely offline.
+**newSudoku** is a lightweight, browser-based Sudoku game with Easy / Medium / Hard / Expert levels, two variants (Classic and Diagonal), pencil notes, a mistake counter, a timer, and a history of your last 5 games. It is a single self-contained HTML file: no build step, no dependencies. It runs entirely offline — the only network request is an anonymous GoatCounter page-view counter.
 
 ## Play locally
 
@@ -44,11 +44,11 @@ Every finished or abandoned game is stored **in your browser**:
 - The sidebar shows lifetime stats — **games played, completions, completion rate** — and the last 5 games.
 - **Clear history** wipes them (with confirmation).
 
-Nothing ever leaves your machine — no account, no server, no analytics.
+Nothing ever leaves your machine — no account, no server. The only outbound request is an anonymous GoatCounter page-view counter (no personal data, no game data).
 
 ## Features at a glance
 
-- Single file, zero dependencies, fully offline
+- Single file, zero dependencies, runs offline — the only network request is an anonymous GoatCounter page-view counter
 - Procedurally generated puzzles — unique solution guaranteed, unlimited variety
 - Easy / Medium / Hard / Expert levels
 - Classic and Diagonal variants
