@@ -8,6 +8,7 @@ Open [`index.html`](index.html) in any modern browser (Chrome, Safari, Firefox, 
 
 - Click a cell to select it, then a digit on the pad (or **⌫** to erase).
 - **✏️ Pencil notes** toggles note mode — clicking a digit writes it as a small candidate in the cell instead of placing it.
+- **🌙 / ☀️** in the header toggles between the light theme (white sheet, black digits, black grid) and the dark theme (opposite). The choice is saved in your browser.
 - Wrong digits are flagged red and counted; the game only ends when the board is solved.
 - **Give up** records the game as abandoned. **New game** starts fresh (with a confirm if the current one is in progress).
 
@@ -52,6 +53,7 @@ Nothing ever leaves your machine — no account, no server, no analytics.
 - Easy / Medium / Hard / Expert levels
 - Classic and Diagonal variants
 - Pencil notes, mistake counter, per-game timer
+- Light / dark themes — white sheet with black digits and grid, or its opposite
 - History of last 5 games with stats and clear
 - 3×3 box separators, alternating box shading, and per-cell grid lines for readability
 
