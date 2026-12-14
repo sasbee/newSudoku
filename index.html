@@ -163,6 +163,10 @@ try{var t=localStorage.getItem('sudoku-theme');if(t==='dark'||t==='light'){docum
         <button data-d="hard">Hard</button>
         <button data-d="expert">Expert</button>
       </div>
+      <div class="seg" id="modeSeg" role="group" aria-label="Mistake mode">
+        <button data-m="assist" class="active">Assist</button>
+        <button data-m="strict">Strict</button>
+      </div>
       <button class="btn icon" id="themeBtn" aria-label="Toggle dark theme" title="Toggle dark theme">🌙</button>
       <button class="btn primary" id="newGameBtn">New game</button>
       <button class="btn danger" id="giveUpBtn">Give up</button>
@@ -365,6 +369,9 @@ const variantSeg = document.getElementById('variantSeg');
 const legendEl = document.getElementById('legend');
 const themeBtn = document.getElementById('themeBtn');
 const THEME_KEY = 'sudoku-theme';
+const modeSeg = document.getElementById('modeSeg');
+const MODE_KEY = 'sudoku-mode';
+const MAX_MISTAKES = 3;
 
 const LS_KEY = 'sudoku-history';
 const RECENT_KEY = 'sudoku-recent-hashes';
@@ -376,6 +383,15 @@ let selected = null;
 let pencilMode = false;
 let genToken = 0;
 let generating = false;
+
+function loadMode() {
+  try {
+    const m = localStorage.getItem(MODE_KEY);
+    if (m === 'strict' || m === 'assist') return m;
+  } catch (e) { /* ignore */ }
+  return 'assist';
+}
+let mode = loadMode();
 
 /* ---------- storage (IndexedDB with localStorage fallback) ---------- */
 function openDB() {
@@ -575,6 +591,15 @@ function giveUp() {
   render();
 }
 
+function loseGame() {
+  if (!game || game.status !== 'playing') return;
+  game.status = 'lost';
+  game.elapsed = Date.now() - game.startTime;
+  recordGame('lost');
+  showBanner('🚫 Too many mistakes', cap(game.variant) + ' · ' + cap(game.level) + ' · ' + MAX_MISTAKES + ' wrong entries');
+  render();
+}
+
 function recordGame(result) {
   const rec = {
     id: 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
@@ -597,7 +622,7 @@ function placeDigit(r, c, n) {
   }
   if (game.notes[r][c].length) game.notes[r][c] = [];
   game.entries[r][c] = n;
-  if (n !== game.solution[r][c]) game.mistakes++;
+  if (mode === 'assist' && n !== game.solution[r][c]) game.mistakes++;
 }
 
 function toggleNote(r, c, n) {
@@ -651,7 +676,7 @@ function renderBoard() {
         cell.textContent = given;
       } else if (entry) {
         cell.classList.add('user');
-        if (entry !== game.solution[r][c]) cell.classList.add('wrong');
+        if (mode === 'assist' && entry !== game.solution[r][c]) cell.classList.add('wrong');
         cell.textContent = entry;
       } else if (notes.length) {
         cell.classList.add('has-notes');
@@ -681,16 +706,19 @@ function renderStatus() {
   const remaining = countRemaining();
   statusMain.textContent = game.status === 'won' ? '🏆 Solved!'
     : game.status === 'abandoned' ? '🏳️ Abandoned'
+    : game.status === 'lost' ? '🚫 Too many mistakes'
     : cap(game.variant) + ' · ' + cap(game.level) + ' — in progress';
-  statusSub.textContent = fmtTime(Math.round(elapsed / 1000)) + ' · ' + game.mistakes + ' mistakes · ' + remaining + ' to go';
+  const mistakesSeg = mode === 'assist' ? ' · ' + game.mistakes + ' mistakes' : '';
+  statusSub.textContent = fmtTime(Math.round(elapsed / 1000)) + mistakesSeg + ' · ' + remaining + ' to go';
 }
 
 function renderLegend() {
   if (!game) { legendEl.innerHTML = ''; return; }
   const diag = game.variant === 'diagonal';
+  const red = mode === 'assist' ? '<span><b>Red</b> — wrong digit</span>' : '';
   legendEl.innerHTML =
     '<span><i class="dot"></i><b>Pencil</b> — candidate digits</span>' +
-    '<span><b>Red</b> — wrong digit</span>' +
+    red +
     (diag
       ? '<span><b>Diagonals</b> — both diagonals must be 1–9</span>'
       : '<span><b>Unique</b> — every puzzle has exactly one solution</span>');
@@ -743,8 +771,9 @@ async function renderHistory() {
     const d = new Date(g.date);
     const when = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
     const badge = g.result === 'completed' ? 'win' : 'loss';
-    const label = g.result === 'completed' ? 'SOLVED' : 'ABANDONED';
-    return '<div class="hist-row"><span class="when">' + when + '</span><span class="meta">' + cap(g.variant || 'classic') + ' · ' + cap(g.level) + ' · ' + fmtTime(g.durationSeconds) + ' · ' + g.mistakes + ' mistakes</span><span class="badge ' + badge + '">' + label + '</span></div>';
+    const label = g.result === 'completed' ? 'SOLVED' : g.result === 'lost' ? 'LOST' : 'ABANDONED';
+    const mistakesSeg = g.mistakes ? ' · ' + g.mistakes + ' mistakes' : '';
+    return '<div class="hist-row"><span class="when">' + when + '</span><span class="meta">' + cap(g.variant || 'classic') + ' · ' + cap(g.level) + ' · ' + fmtTime(g.durationSeconds) + mistakesSeg + '</span><span class="badge ' + badge + '">' + label + '</span></div>';
   }).join('');
 }
 
@@ -768,6 +797,31 @@ function setTheme(theme) {
 
 themeBtn.addEventListener('click', () => {
   setTheme(currentTheme() === 'dark' ? 'light' : 'dark');
+});
+
+/* ---------- mistake mode toggle ---------- */
+function syncModeButtons() {
+  modeSeg.querySelectorAll('button').forEach(b =>
+    b.classList.toggle('active', b.dataset.m === mode));
+}
+
+function setMode(m) {
+  mode = m;
+  try { localStorage.setItem(MODE_KEY, m); } catch (e) { /* ignore */ }
+  syncModeButtons();
+  if (game && game.status === 'playing') {
+    renderBoard();
+    renderStatus();
+    renderLegend();
+  }
+}
+
+modeSeg.addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-m]');
+  if (!btn) return;
+  const m = btn.dataset.m;
+  if (m === mode) return;
+  setMode(m);
 });
 
 /* ---------- wiring ---------- */
@@ -798,7 +852,8 @@ digitPad.addEventListener('click', (e) => {
   }
   placeDigit(r, c, num);
   render();
-  if (checkWin()) winGame();
+  if (checkWin()) { winGame(); return; }
+  if (mode === 'assist' && game.mistakes >= MAX_MISTAKES) loseGame();
 });
 
 pencilBtn.addEventListener('click', () => {
@@ -844,6 +899,7 @@ setInterval(() => {
 function init() {
   buildDigitPad();
   syncThemeButton();
+  syncModeButtons();
   renderHistory();
   startNewGame('medium', 'classic');
 }

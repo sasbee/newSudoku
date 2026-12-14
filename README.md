@@ -1,6 +1,6 @@
 # newSudoku
 
-**newSudoku** is a lightweight, browser-based Sudoku game with Easy / Medium / Hard / Expert levels, two variants (Classic and Diagonal), pencil notes, a mistake counter, a timer, and a history of your last 5 games. It is a single self-contained HTML file: no build step, no dependencies. It runs entirely offline — the only network request is an anonymous GoatCounter page-view counter.
+**newSudoku** is a lightweight, browser-based Sudoku game with Easy / Medium / Hard / Expert levels, two variants (Classic and Diagonal), pencil notes, a timer, strict/assist mistake handling, and a history of your last 5 games. It is a single self-contained HTML file: no build step, no dependencies. It runs entirely offline — the only network request is an anonymous GoatCounter page-view counter.
 
 ## Play locally
 
@@ -9,7 +9,7 @@ Open [`index.html`](index.html) in any modern browser (Chrome, Safari, Firefox, 
 - Click a cell to select it, then a digit on the pad (or **⌫** to erase).
 - **✏️ Pencil notes** toggles note mode — clicking a digit writes it as a small candidate in the cell instead of placing it.
 - **🌙 / ☀️** in the header toggles between the light theme (white sheet, black digits, black grid) and the dark theme (opposite). The choice is saved in your browser.
-- Wrong digits are flagged red and counted; the game only ends when the board is solved.
+- **Assist / Strict** in the header picks how mistakes are handled (saved in your browser). **Assist** — wrong digits flag red and are counted; the game ends after 3 wrong entries. **Strict** — no hints: wrong digits stay silent and nothing is counted; the game ends only when the board is solved.
 - **Give up** records the game as abandoned. **New game** starts fresh (with a confirm if the current one is in progress).
 
 ## Levels
@@ -40,7 +40,7 @@ Every finished or abandoned game is stored **in your browser**:
 
 - Primary store: IndexedDB database `sudoku-db` (object store `games`).
 - Fallback: localStorage key `sudoku-history` when IndexedDB is unavailable.
-- Each record keeps: date, level, variant, result (`completed` / `abandoned`), duration, and mistake count.
+- Each record keeps: date, level, variant, result (`completed` / `abandoned` / `lost`), duration, and mistake count.
 - The sidebar shows lifetime stats — **games played, completions, completion rate** — and the last 5 games.
 - **Clear history** wipes them (with confirmation).
 
@@ -52,9 +52,10 @@ Nothing ever leaves your machine — no account, no server. The only outbound re
 - Procedurally generated puzzles — unique solution guaranteed, unlimited variety
 - Easy / Medium / Hard / Expert levels
 - Classic and Diagonal variants
-- Pencil notes, mistake counter, per-game timer
+- Pencil notes, per-game timer, Strict/Assist mistake handling
 - Light / dark themes — white sheet with black digits and grid, or its opposite
 - History of last 5 games with stats and clear
+- Strict mode — no hints, wrong digits stay silent; Assist mode — red flags with a 3-mistake cap
 - 3×3 box separators, alternating box shading, and per-cell grid lines for readability
 
 ## Repository layout
